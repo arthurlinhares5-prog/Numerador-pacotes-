@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Numerador de pacotes</title>
+<meta name="claude:search" content="Ferramenta para entregador numerar pacotes: busque a rua ou o CEP da etiqueta e veja o número da parada em letra grande, com os pacotes de cada parada numerados 47/1, 47/2. Guarda o progresso no aparelho. Parecido com uma lista de conferência para carga de van ou carro.">
+<style>
+:root{--bg:#15181e;--fg:#eceff4;--mut:#8f98a8;--card:#1d2129;--acc:#5b9bff;--ok:#3ecf72;--line:#2b313c}
+*{box-sizing:border-box}body{margin:0;font:16px/1.35 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;background:var(--bg);padding:10px 12px 8px;border-bottom:1px solid var(--line);z-index:2}
+#q{width:100%;font-size:20px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.cam{display:block;text-align:center;font-size:19px;font-weight:700;padding:12px;margin-bottom:8px;border-radius:12px;background:var(--acc);color:#0b1220}
+#ocr{margin:8px 0;color:var(--mut);font-size:13px;white-space:pre-wrap}
+.st{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-top:6px}
+main{padding:10px 12px 80px}
+.card{display:flex;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.lc{width:58px;flex:none;text-align:center}
+.num{width:100%;font-size:30px;font-weight:700;line-height:1;color:var(--fg);background:transparent;border:0;padding:2px 0}
+.num.novo{font-size:13px;font-weight:600;color:var(--mut)}
+.mid{flex:1;min-width:0}.rua{font-size:19px;font-weight:600;line-height:1.2}.sub{color:var(--mut);font-size:14px;margin-top:2px}
+.pk{margin-top:8px;display:flex;flex-direction:column;gap:2px}
+.pk button{display:flex;gap:8px;align-items:baseline;font-size:17px;padding:8px 6px;border-radius:8px;border:0;background:transparent;color:var(--fg);text-align:left}
+.pk button b{font-size:17px;color:var(--acc);min-width:54px}
+.pk button.feito{color:var(--mut);text-decoration:line-through}.pk button.feito b{color:var(--ok)}
+.pk button.sug{background:rgba(91,155,255,.18);outline:2px solid var(--acc)}
+.rc{flex:none;width:34px;text-align:center}.chk{display:inline-block;width:28px;height:28px;border-radius:50%;line-height:28px;font-size:16px;background:var(--card);color:var(--mut)}.chk.ok{background:var(--ok);color:#fff}
+.hint{color:var(--mut);padding:20px 4px}
+.bar{display:flex;gap:8px;margin-top:8px}.bar button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:14px}
+#lv{position:fixed;inset:0;background:#000;z-index:9}#lv[hidden]{display:none}#vid{width:100%;height:100%;object-fit:cover}
+#shade{position:absolute;inset:0;border:14px solid #3b82f6;transition:background .15s,border-color .15s;pointer-events:none}
+#shade.pare{background:rgba(220,38,38,.45);border-color:#dc2626}#shade.ok{background:rgba(22,163,74,.40);border-color:#16a34a}
+#lt{position:absolute;top:calc(env(safe-area-inset-top,0px) + 24px);left:0;right:0;text-align:center;color:#fff;font-size:34px;font-weight:800;text-shadow:0 2px 8px #000}
+#lr{position:absolute;left:12px;right:12px;bottom:90px;background:rgba(20,24,30,.92);border-radius:16px;padding:12px;color:#fff;display:none}
+#lr .big{font-size:64px;font-weight:800;line-height:1}#lr .pk2{font-size:22px;margin-top:4px}
+#lx{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);font-size:18px;padding:12px 28px;border-radius:12px;border:0;background:#fff;color:#000}
+dialog{border:none;border-radius:14px;padding:16px;background:var(--bg);color:var(--fg)}
+dialog input{font-size:28px;width:100%;padding:10px;border-radius:10px;border:2px solid var(--acc);margin:10px 0;background:var(--card);color:var(--fg)}
+dialog button{font-size:18px;padding:10px 16px;border-radius:10px;border:0;background:var(--acc);color:#fff;margin-right:8px}
+dialog button.sec{background:var(--card);color:var(--fg)}
+</style>
+<header>
+<button id="live" class="cam" style="width:100%;border:0">🎥 Leitor contínuo</button>
+<label class="cam" style="background:var(--card);color:var(--fg)"><input id="rota" type="file" accept=".json,application/json" hidden>📂 Carregar rota</label><label class="cam" style="background:var(--card);color:var(--fg)"><input id="foto" type="file" accept="image/*" capture="environment" hidden>📷 Ler etiqueta</label>
+<input id="q" type="search" inputmode="search" placeholder="Rua, número ou CEP da etiqueta" autocomplete="off">
+<div class="st"><span id="prog"></span><span>Rota de teste 18/12</span></div>
+<div class="bar"><button id="b-pend">Só sem número</button><button id="b-reset">Zerar tudo</button></div>
+</header>
+<div id="ocr" style="padding:0 12px"></div>
+<main id="out"><div class="hint">Digite parte da rua, o número da casa ou o CEP que está na etiqueta. Toque no número grande para digitar o número da parada do Spoke. Depois toque em cada pacote para marcar que já foi numerado.</div></main>
+<div id="lv" hidden><video id="vid" playsinline muted autoplay></video><div id="shade"></div><div id="lt"></div><div id="lr"></div><button id="lx">Fechar</button></div>
+<dialog id="dlg"><div id="dt"></div><input id="di" inputmode="numeric" pattern="[0-9]*"><button id="dok">Salvar</button><button class="sec" id="dno">Cancelar</button></dialog>
+<script>
+var D=null,S={nums:{},feito:{}},onlyPend=false;
+function sv(){try{localStorage.setItem("numerador-v1",JSON.stringify(S))}catch(e){}}
+function ld(){try{var x=JSON.parse(localStorage.getItem("numerador-v1")||"null");if(x&&x.nums)S=x}catch(e){}
+ if(S.ver!=="v2"){S.ver="v2";S.sem={};S.nums={}}S.sem=S.sem||{};D.forEach(function(s){if(s.k&&s.k.length&&!S.sem[s.id]){S.sem[s.id]=1;if(!S.nums[s.id])S.nums[s.id]=String(s.k[0])}});sv()}
+function nm(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim()}
+var ABREV={av:"avenida",r:"rua",dr:"doutor",prof:"professor",pca:"praca",est:"estrada",estr:"estrada",trav:"travessa"};
+function toks(q){return nm(q).split(" ").filter(Boolean).map(function(t){return ABREV[t]||t})}
+function hay(s){return nm(s.r+" "+s.n+" "+s.b+" "+s.c.replace("-","")+" "+s.c+" "+s.p.join(" "))}
+function score(s,T){var h=s._h,sc=0;for(var i=0;i<T.length;i++){var t=T[i];if(h.indexOf(t)<0)return 0;sc+=(s._r.indexOf(t)>=0?3:1)+(t===nm(s.n)?5:0)}return sc}
+function esc(x){return String(x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function stats(){var t=0,f=0;D.forEach(function(s){t+=s.p.length;s.p.forEach(function(_,k){if(S.feito[s.id+"/"+k])f++})});document.getElementById("prog").textContent="Numerados: "+f+" de "+t+" pacotes";}
+function card(s){
+ var n=S.nums[s.id],all=s.p.length>0;s.p.forEach(function(_,k){if(!S.feito[s.id+"/"+k])all=false});
+ var h='<div class="card"><div class="lc"><button class="num'+(n?'':' novo')+'" data-id="'+s.id+'">'+(n?n:'definir nº')+'</button></div><div class="mid"><div class="rua">'+esc(s.r)+(s.n?', '+esc(s.n):'')+'</div><div class="sub">'+esc(s.b)+' · '+esc(s.c)+' · '+s.p.length+(s.p.length>1?' pacotes':' pacote')+(s.k&&s.k.length>1?' · também parada '+s.k.slice(1).join(', '):'')+'</div><div class="pk">';
+ s.p.forEach(function(c,k){var key=s.id+"/"+k;h+='<button data-key="'+key+'" class="'+(S.feito[key]?'feito':'')+'"><b>'+(n?n:'?')+'/'+(k+1)+'</b><span>'+esc(c||'sem complemento')+'</span></button>'});
+ return h+'</div></div><div class="rc"><span class="chk'+(all?' ok':'')+'">'+(all?'✓':'')+'</span></div></div>'}
+function draw(){
+ var q=document.getElementById("q").value,T=toks(q),o=document.getElementById("out"),L;
+ if(!T.length){var A=D.filter(function(x){return !onlyPend||!S.nums[x.id]}).sort(function(a,b){var na=S.nums[a.id]?+S.nums[a.id]:1e9,nb=S.nums[b.id]?+S.nums[b.id]:1e9;return na-nb||(nm(a.r)<nm(b.r)?-1:1)});o.innerHTML=A.map(card).join("");stats();return}
+ L=D.map(function(s){return{s:s,k:T.length?score(s,T):1}}).filter(function(x){return x.k>0&&(!onlyPend||!S.nums[x.s.id])}).sort(function(a,b){return b.k-a.k}).slice(0,15);
+ o.innerHTML=L.length?L.map(function(x){return card(x.s)}).join(""):'<div class="hint">Nada encontrado. Tente só a rua ou só o CEP.</div>';stats()}
+var cur=null,dlg=document.getElementById("dlg");
+document.getElementById("out").addEventListener("click",function(e){
+ var b=e.target.closest("button");if(!b)return;
+ if(b.dataset.id!==undefined){cur=+b.dataset.id;var s=D[cur];document.getElementById("dt").textContent="Nº da parada de "+s.r+(s.n?", "+s.n:"");var di=document.getElementById("di");di.value=S.nums[cur]||"";try{dlg.showModal()}catch(x){dlg.setAttribute("open","")}setTimeout(function(){di.focus()},50)}
+ else if(b.dataset.key){S.feito[b.dataset.key]=!S.feito[b.dataset.key];if(!S.feito[b.dataset.key])delete S.feito[b.dataset.key];sv();draw()}});
+document.getElementById("dok").onclick=function(){var v=document.getElementById("di").value.replace(/\D/g,"");if(v)S.nums[cur]=v;else delete S.nums[cur];sv();dlg.close();draw()};
+document.getElementById("dno").onclick=function(){dlg.close()};
+document.getElementById("q").addEventListener("input",draw);
+document.getElementById("b-pend").onclick=function(){onlyPend=!onlyPend;this.style.borderColor=onlyPend?"var(--acc)":"";draw()};
+var armed=false;document.getElementById("b-reset").onclick=function(){if(!armed){armed=true;this.textContent="Toque de novo para zerar";var b=this;setTimeout(function(){armed=false;b.textContent="Zerar tudo"},3000);return}S={nums:{},feito:{}};sv();armed=false;this.textContent="Zerar tudo";draw()};
+
+// ---- leitura da etiqueta (OCR no aparelho, sem internet) ----
+var TW=null,twp=null;
+function loadScript(src){return new Promise(function(ok,no){var s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=function(){no(new Error("nao carregou "+src))};document.head.appendChild(s)})}
+function base(){return new URL("tess/",location.href).href}
+function semeia(bytes){return new Promise(function(ok,no){var rq=indexedDB.open("keyval-store");rq.onupgradeneeded=function(){rq.result.createObjectStore("keyval")};rq.onerror=function(){no(rq.error)};rq.onsuccess=function(){var db=rq.result;if(!db.objectStoreNames.contains("keyval")){db.close();var r2=indexedDB.open("keyval-store",db.version+1);r2.onupgradeneeded=function(){r2.result.createObjectStore("keyval")};r2.onsuccess=function(){put(r2.result)};r2.onerror=function(){no(r2.error)}}else put(db)};
+ function put(db){var tx=db.transaction("keyval","readwrite");tx.objectStore("keyval").put(bytes,"./por.traineddata");tx.oncomplete=function(){db.close();ok()};tx.onerror=function(){no(tx.error)}}})}
+function getWorker(msg){
+ if(twp)return twp;
+ twp=loadScript(base()+"tesseract.min.js").then(function(){
+  return fetch(base()+"por.data.wasm").then(function(r){return r.arrayBuffer()}).then(function(b){return semeia(new Uint8Array(b))}).then(function(){
+  return Tesseract.createWorker("por",1,{workerPath:base()+"worker.min.js",corePath:base(),langPath:base(),gzip:true,workerBlobURL:false,logger:function(m){if(m.status&&m.progress!=null)msg(m.status+" "+Math.round(m.progress*100)+"%")}})})
+ });
+ return twp}
+function reduz(file,max){return new Promise(function(ok,no){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c)};im.onerror=function(){no(new Error("imagem invalida"))};im.src=u})}
+function acha(txt){
+ var t=nm(txt),solo=(txt.match(/^[ \t]*\d{1,5}[ \t]*$/mg)||[]).map(function(x){return x.trim()});
+ var ceps=(txt.match(/\b\d{5}-?\d{3}\b/g)||[]).map(function(x){return x.replace("-","")});
+ var tk=t.split(" "),out=[];
+ D.forEach(function(s){var sc=0,cep=s.c.replace("-","");
+  if(ceps.indexOf(cep)>=0)sc+=10;
+  if(s.n&&tk.indexOf(nm(s.n))>=0)sc+=6;
+  if(s.n&&solo.indexOf(s.n)>=0)sc+=4;  // numero da casa sozinho na linha, como nas etiquetas Anjun
+  var rt=nm(s.r).split(" ").filter(function(w){return w.length>3});var hit=0;rt.forEach(function(w){if(t.indexOf(w)>=0)hit++});if(rt.length)sc+=4*hit/rt.length;
+  if(sc>=10)out.push({s:s,k:sc})});
+ out.sort(function(a,b){return b.k-a.k});return {r:out.slice(0,3),ceps:ceps}}
+function melhorPacote(s,txt){var t=" "+nm(txt)+" ",bk=-1,bs=0;s.p.forEach(function(c,k){var w=nm(c).split(" ").filter(Boolean);if(!w.length)return;var h=0;w.forEach(function(x){if(t.indexOf(" "+x+" ")>=0)h++});var f=h/w.length;if(f>bs){bs=f;bk=k}});return bs>=.6?bk:-1}
+document.getElementById("foto").addEventListener("change",function(e){
+ var f=e.target.files[0];if(!f)return;var box=document.getElementById("ocr");function msg(x){box.textContent=x}
+ msg("Preparando a leitura (primeira vez demora um pouco)...");
+ reduz(f,1800).then(function(c){return getWorker(msg).then(function(w){msg("Lendo a etiqueta...");return w.recognize(c)})}).then(function(r){
+  var txt=r.data.text,res=acha(txt);var o=document.getElementById("out");
+  if(!res.r.length){box.textContent="Não achei a parada. CEP lido: "+(res.ceps.join(", ")||"nenhum")+"\nTente chegar mais perto da área do destinatário, com luz.\n\nTexto lido:\n"+txt.slice(0,400);return}
+  box.textContent="CEP lido: "+res.ceps.join(", ");
+  o.innerHTML=res.r.map(function(x){var h=card(x.s),k=melhorPacote(x.s,txt);return k>=0?h.replace('data-key="'+x.s.id+'/'+k+'" class="','data-key="'+x.s.id+'/'+k+'" class="sug '):h}).join("");stats()
+ }).catch(function(err){box.textContent="Erro na leitura: "+err.message+" (use a busca por texto)"});
+ e.target.value=""});
+
+// ---- leitor continuo: pare -> ok -> retire a etiqueta ----
+var LV={on:false,st:"busca",ult:null,rep:0,vazio:0,stream:null,busy:false};
+function beep(f){try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();setTimeout(function(){o.stop();a.close()},160)}catch(e){}}
+function lvSet(st,txt){LV.st=st;var sh=document.getElementById("shade");sh.className=st==="pare"?"pare":st==="ok"?"ok":"";document.getElementById("lt").textContent=txt}
+function lvStop(){LV.on=false;if(LV.stream)LV.stream.getTracks().forEach(function(t){t.stop()});document.getElementById("lv").hidden=true;draw()}
+function lvShow(x,txt){var s=x.s,n=S.nums[s.id],k=melhorPacote(s,txt),r=document.getElementById("lr");
+ r.style.display="block";r.innerHTML='<div class="big">'+(n?n:'sem nº')+(k>=0?'/'+(k+1):'')+'</div><div class="pk2">'+esc(s.r)+(s.n?', '+esc(s.n):'')+'</div><div class="sub">'+esc(k>=0?s.p[k]:s.p.length+' pacote(s) nesta parada')+'</div>'}
+function lvLoop(){
+ if(!LV.on)return;var v=document.getElementById("vid");
+ if(LV.busy||!v.videoWidth){setTimeout(lvLoop,200);return}
+ LV.busy=true;var k=Math.min(1,1600/v.videoWidth),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+ getWorker(function(){}).then(function(w){return w.recognize(c)}).then(function(r){
+  var txt=r.data.text,res=acha(txt),top=res.r[0];
+  if(!top){ // nada reconhecido
+   LV.vazio++;if(LV.vazio>=2){LV.ult=null;LV.rep=0;document.getElementById("lr").style.display="none";lvSet("busca","Aponte para a etiqueta")}
+   else if(LV.st==="pare"){/*continua parado*/}
+  }else{
+   LV.vazio=0;var id=top.s.id;
+   var claro=!(res.r[1]&&top.k-res.r[1].k<2);if(!claro){LV.ult=null;LV.rep=0}else if(id===LV.ult)LV.rep++;else{LV.ult=id;LV.rep=1}
+   if(LV.rep>=2&&LV.st!=="ok"){lvSet("ok","OK - pode retirar a etiqueta");beep(880);lvShow(top,txt)}
+   else if(LV.st!=="ok"){lvSet("pare","PARE - lendo...")}
+   else lvShow(top,txt)}
+ }).catch(function(e){lvSet("busca","Erro: "+e.message)}).then(function(){LV.busy=false;setTimeout(lvLoop,150)})}
+document.getElementById("live").onclick=function(){
+ var box=document.getElementById("ocr");
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){box.textContent="A câmera ao vivo não está disponível neste aparelho/página. Use o botão Ler etiqueta.";return}
+ navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(st){
+  LV.stream=st;LV.on=true;LV.ult=null;LV.rep=0;LV.vazio=0;var v=document.getElementById("vid");v.srcObject=st;document.getElementById("lv").hidden=false;document.getElementById("lr").style.display="none";lvSet("busca","Carregando leitor...");
+  getWorker(function(){}).then(function(){lvSet("busca","Aponte para a etiqueta");lvLoop()})
+ }).catch(function(e){box.textContent="A câmera ao vivo foi bloqueada aqui ("+(e&&e.name||"erro")+"). Use o botão Ler etiqueta, ou abra o app numa página própria."})};
+document.getElementById("lx").onclick=lvStop;
+function setRota(d){D=d;D.forEach(function(s){s._h=hay(s);s._r=nm(s.r)});ld();draw()}
+var rt=null;try{rt=JSON.parse(localStorage.getItem("numerador-rota")||"null")}catch(e){}
+if(rt&&rt.length)setRota(rt);else{D=[];ld();draw()}
+document.getElementById("rota").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);localStorage.setItem("numerador-rota",JSON.stringify(d));setRota(d)}catch(x){alert("Arquivo de rota inválido")}};r.readAsText(f)};
+</script>
+</body>
+</html>
