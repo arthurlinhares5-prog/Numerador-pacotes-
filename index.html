@@ -127,7 +127,7 @@ document.getElementById("foto").addEventListener("change",function(e){
  e.target.value=""});
 
 // ---- leitor continuo: pare -> ok -> retire a etiqueta ----
-var LV={on:false,st:"busca",ult:null,rep:0,vazio:0,stream:null,busy:false};
+var LV={hold:0,block:null,on:false,st:"busca",ult:null,rep:0,vazio:0,stream:null,busy:false};
 function beep(f){try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();setTimeout(function(){o.stop();a.close()},160)}catch(e){}}
 function lvSet(st,txt){LV.st=st;var sh=document.getElementById("shade");sh.className=st==="pare"?"pare":st==="ok"?"ok":"";document.getElementById("lt").textContent=txt}
 function lvStop(){LV.on=false;if(LV.stream)LV.stream.getTracks().forEach(function(t){t.stop()});document.getElementById("lv").hidden=true;draw()}
@@ -135,17 +135,19 @@ function lvShow(x,txt){var s=x.s,n=S.nums[s.id],k=melhorPacote(s,txt),r=document
  r.style.display="block";r.innerHTML='<div class="big">'+(n?n:'sem nº')+(k>=0?'/'+(k+1):'')+'</div><div class="pk2">'+esc(s.r)+(s.n?', '+esc(s.n):'')+'</div><div class="sub">'+esc(k>=0?s.p[k]:s.p.length+' pacote(s) nesta parada')+'</div>'}
 function lvLoop(){
  if(!LV.on)return;var v=document.getElementById("vid");
+ if(LV.hold){if(Date.now()<LV.hold){setTimeout(lvLoop,200);return}
+  LV.hold=0;LV.ult=null;LV.rep=0;LV.vazio=0;document.getElementById("lr").style.display="none";lvSet("busca","Aponte para a etiqueta")}
  if(LV.busy||!v.videoWidth){setTimeout(lvLoop,200);return}
  LV.busy=true;var k=Math.min(1,1600/v.videoWidth),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);
  getWorker(function(){}).then(function(w){return w.recognize(c)}).then(function(r){
   var txt=r.data.text,res=acha(txt),top=res.r[0];
   if(!top){ // nada reconhecido
-   LV.vazio++;if(LV.vazio>=2){LV.ult=null;LV.rep=0;document.getElementById("lr").style.display="none";lvSet("busca","Aponte para a etiqueta")}
+   LV.vazio++;if(LV.vazio>=2){LV.block=null;LV.ult=null;LV.rep=0;document.getElementById("lr").style.display="none";lvSet("busca","Aponte para a etiqueta")}
    else if(LV.st==="pare"){/*continua parado*/}
   }else{
-   LV.vazio=0;var id=top.s.id;
+   LV.vazio=0;var id=top.s.id;if(id===LV.block){return}
    var claro=!(res.r[1]&&top.k-res.r[1].k<2);if(!claro){LV.ult=null;LV.rep=0}else if(id===LV.ult)LV.rep++;else{LV.ult=id;LV.rep=1}
-   if(LV.rep>=2&&LV.st!=="ok"){lvSet("ok","OK - pode retirar a etiqueta");beep(880);lvShow(top,txt)}
+   if(LV.rep>=2&&LV.st!=="ok"){lvSet("ok","OK - pode retirar a etiqueta");beep(880);lvShow(top,txt);LV.hold=Date.now()+3000;LV.block=id}
    else if(LV.st!=="ok"){lvSet("pare","PARE - lendo...")}
    else lvShow(top,txt)}
  }).catch(function(e){lvSet("busca","Erro: "+e.message)}).then(function(){LV.busy=false;setTimeout(lvLoop,150)})}
