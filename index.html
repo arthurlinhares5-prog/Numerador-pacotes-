@@ -99,7 +99,7 @@ function getWorker(msg){
  if(twp)return twp;
  twp=loadScript(base()+"tesseract.min.js").then(function(){
   return fetch(base()+"por.data.wasm").then(function(r){return r.arrayBuffer()}).then(function(b){return semeia(new Uint8Array(b))}).then(function(){
-  return Tesseract.createWorker("por",1,{workerPath:base()+"worker.min.js",corePath:base(),langPath:base(),gzip:true,workerBlobURL:false,logger:function(m){if(m.status&&m.progress!=null)msg(m.status+" "+Math.round(m.progress*100)+"%")}})})
+  return Tesseract.createWorker("por",1,{workerPath:base()+"worker.min.js",corePath:base(),langPath:base(),gzip:true,workerBlobURL:false,logger:function(m){if(m.status&&m.progress!=null)msg(m.status+" "+Math.round(m.progress*100)+"%")}}).then(function(w){return w.setParameters({tessedit_pageseg_mode:"6",user_defined_dpi:"150"}).then(function(){return w})})})
  });
  return twp}
 function reduz(file,max){return new Promise(function(ok,no){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c)};im.onerror=function(){no(new Error("imagem invalida"))};im.src=u})}
@@ -138,7 +138,7 @@ function lvLoop(){
  if(LV.hold){if(Date.now()<LV.hold){setTimeout(lvLoop,200);return}
   LV.hold=0;LV.ult=null;LV.rep=0;LV.vazio=0;document.getElementById("lr").style.display="none";lvSet("busca","Aponte para a etiqueta")}
  if(LV.busy||!v.videoWidth){setTimeout(lvLoop,200);return}
- LV.busy=true;var k=Math.min(1,1600/v.videoWidth),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+ LV.busy=true;var sx=v.videoWidth*0.08,sy=v.videoHeight*0.2,sw=v.videoWidth*0.84,sh=v.videoHeight*0.6,k=Math.min(1,1000/sw),c=document.createElement("canvas");c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext("2d").drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);
  getWorker(function(){}).then(function(w){return w.recognize(c)}).then(function(r){
   var txt=r.data.text,res=acha(txt),top=res.r[0];
   if(!top){ // nada reconhecido
@@ -147,10 +147,10 @@ function lvLoop(){
   }else{
    LV.vazio=0;var id=top.s.id;if(id===LV.block){return}
    var claro=!(res.r[1]&&top.k-res.r[1].k<2);if(!claro){LV.ult=null;LV.rep=0}else if(id===LV.ult)LV.rep++;else{LV.ult=id;LV.rep=1}
-   if(LV.rep>=2&&LV.st!=="ok"){lvSet("ok","OK - pode retirar a etiqueta");beep(880);lvShow(top,txt);LV.hold=Date.now()+3000;LV.block=id}
+   if((LV.rep>=2||(claro&&top.k>=20))&&LV.st!=="ok"){lvSet("ok","OK - pode retirar a etiqueta");beep(880);lvShow(top,txt);LV.hold=Date.now()+3000;LV.block=id}
    else if(LV.st!=="ok"){lvSet("pare","PARE - lendo...")}
    else lvShow(top,txt)}
- }).catch(function(e){lvSet("busca","Erro: "+e.message)}).then(function(){LV.busy=false;setTimeout(lvLoop,150)})}
+ }).catch(function(e){lvSet("busca","Erro: "+e.message)}).then(function(){LV.busy=false;setTimeout(lvLoop,0)})}
 document.getElementById("live").onclick=function(){
  var box=document.getElementById("ocr");
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){box.textContent="A câmera ao vivo não está disponível neste aparelho/página. Use o botão Ler etiqueta.";return}
