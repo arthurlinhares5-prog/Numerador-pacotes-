@@ -107,13 +107,19 @@ function reduz(file,max){return new Promise(function(ok,no){var u=URL.createObje
 function acha(txt){
  var t=nm(txt),solo=(txt.match(/^[ \t]*\d{1,5}[ \t]*$/mg)||[]).map(function(x){return x.trim()});
  var ceps=(txt.match(/\b\d{5}-?\d{3}\b/g)||[]).map(function(x){return x.replace("-","")});
- var tk=t.split(" "),out=[];
- D.forEach(function(s){var sc=0,cep=s.c.replace("-","");
-  if(ceps.indexOf(cep)>=0)sc+=10;
+ var tk=t.split(" "),out=[],cc={};
+ D.forEach(function(s){var c=(s.c||"").replace("-","");cc[c]=(cc[c]||0)+1});
+ var BAN={condominio:1,residencial:1,casa:1,bloco:1,apto:1,apartamento:1,torre:1};
+ D.forEach(function(s){var sc=0,cep=(s.c||"").replace("-",""),ev=0,uni=cc[cep]<=3;
+  var rt=nm(s.r).split(" ").filter(function(w){return w.length>3});var hit=0;rt.forEach(function(w){if(t.indexOf(w)>=0)hit++});
+  if(rt.length){sc+=4*hit/rt.length;if(hit)ev=1}
+  var bc=0;(s.p||[]).forEach(function(c){var w=nm(c).split(" ").filter(function(x){return x.length>3&&!BAN[x]&&!/^\d+$/.test(x)});if(!w.length)return;var h=0;w.forEach(function(x){if(t.indexOf(x)>=0)h++});if(h/w.length>bc)bc=h/w.length});
+  if(bc>0){sc+=4*bc;ev=1}
+  if(ceps.indexOf(cep)>=0)sc+=uni?10:3;
   if(s.n&&tk.indexOf(nm(s.n))>=0)sc+=6;
-  if(s.n&&solo.indexOf(s.n)>=0)sc+=4;  // numero da casa sozinho na linha, como nas etiquetas Anjun
-  var rt=nm(s.r).split(" ").filter(function(w){return w.length>3});var hit=0;rt.forEach(function(w){if(t.indexOf(w)>=0)hit++});if(rt.length)sc+=4*hit/rt.length;
-  if(sc>=10)out.push({s:s,k:sc})});
+  if(s.n&&solo.indexOf(s.n)>=0)sc+=4;
+  if(!uni&&!ev)return;
+  if(sc>=(uni?10:9))out.push({s:s,k:sc})});
  out.sort(function(a,b){return b.k-a.k});return {r:out.slice(0,3),ceps:ceps}}
 function melhorPacote(s,txt){var t=" "+nm(txt)+" ",bk=-1,bs=0;s.p.forEach(function(c,k){var w=nm(c).split(" ").filter(Boolean);if(!w.length)return;var h=0;w.forEach(function(x){if(t.indexOf(" "+x+" ")>=0)h++});var f=h/w.length;if(f>bs){bs=f;bk=k}});return bs>=.6?bk:-1}
 document.getElementById("foto").addEventListener("change",function(e){
