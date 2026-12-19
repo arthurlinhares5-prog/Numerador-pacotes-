@@ -162,7 +162,7 @@ document.getElementById("live").onclick=function(){
   getWorker(function(){}).then(function(){lvSet("busca","Aponte para a etiqueta");lvLoop()})
  }).catch(function(e){box.textContent="A câmera ao vivo foi bloqueada aqui ("+(e&&e.name||"erro")+"). Use o botão Ler etiqueta, ou abra o app numa página própria."})};
 document.getElementById("lx").onclick=lvStop;
-function setRota(d){D=d;D.forEach(function(s){s._h=hay(s);s._r=nm(s.r)});ld();draw()}
+function setRota(d){try{localStorage.removeItem("numerador-v1")}catch(e){}S={nums:{},feito:{},sem:{},ver:"v2"};D=d;D.forEach(function(s){s._h=hay(s);s._r=nm(s.r)});ld();draw()}
 var rt=null;try{rt=JSON.parse(localStorage.getItem("numerador-rota")||"null")}catch(e){}
 if(rt&&rt.length)setRota(rt);else{D=[];ld();draw()}
 document.getElementById("rota").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);localStorage.setItem("numerador-rota",JSON.stringify(d));setRota(d)}catch(x){alert("Arquivo de rota inválido")}};r.readAsText(f)};
